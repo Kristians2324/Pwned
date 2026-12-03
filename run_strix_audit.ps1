@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
     End-to-end launcher for Exercise 2 (Strix AI Security Assessment).
-    Automatically serves "Drone Sim - Lights On" locally (by default), checks Docker & API key,
-    runs Strix with safe budget/turn caps, and cleans up the local web server on exit.
+    Automatically serves "Drone Sim - Lights On" locally (with verified HTTP 200 check),
+    stages a lightweight source copy (without large .zip builds) for combined SAST + DAST testing,
+    runs Strix with safe budget/turn caps, and cleans up on exit.
 #>
 param(
     [string]$Target = "",
@@ -10,8 +11,9 @@ param(
     [int]$Port = 8080,
     [ValidateSet("quick", "standard", "deep")]
     [string]$Mode = "quick",
-    [double]$MaxBudgetUsd = 2.00,
-    [int]$MaxTurns = 60
+    [double]$MaxBudgetUsd = 2.50,
+    [int]$MaxTurns = 150,
+    [switch]$NonInteractive
 )
 
 $ErrorActionPreference = "Stop"
@@ -69,19 +71,44 @@ if (-not $env:LLM_API_KEY -and -not (Test-Path $cfgPath)) {
     $env:LLM_API_KEY = $inputKey.Trim()
 }
 
-# 4. Start Local Web Server for "Lights On" if no custom Target was passed
+# 4. Start Local Web Server for "Lights On" & Verify HTTP 200 OK
 $serverProc = $null
+$extraTargets = @()
 try {
     if ([string]::IsNullOrWhiteSpace($Target)) {
         if (Test-Path $SiteDir) {
             Write-Host "`nStarting local server for 'Lights On' ($SiteDir) on port $Port..." -ForegroundColor Cyan
+            # Quote $SiteDir inside a single ArgumentList string so spaces in 'Drone Sim website' never break Python!
+            $argString = "-m http.server $Port --bind 0.0.0.0 --directory `"$SiteDir`""
             $serverProc = Start-Process -FilePath "python" `
-                -ArgumentList @("-m", "http.server", "$Port", "--bind", "0.0.0.0", "--directory", $SiteDir) `
+                -ArgumentList $argString `
                 -PassThru -WindowStyle Hidden
 
             Start-Sleep -Seconds 2
+            if ($serverProc.HasExited) {
+                Write-Error "Local HTTP server exited unexpectedly (port $Port may already be in use)."
+            }
+
+            $probe = Invoke-WebRequest -Uri "http://127.0.0.1:$Port" -UseBasicParsing -TimeoutSec 5
+            if ($probe.StatusCode -ne 200) {
+                Write-Error "Expected HTTP 200 from local server, got $($probe.StatusCode)."
+            }
+
+            # Stage lightweight web source files (excluding huge .zip game builds) for White-Box + Live HTTP scan
+            $stageDir = Join-Path $PSScriptRoot ".lights_on_source"
+            if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+            New-Item -ItemType Directory -Path $stageDir | Out-Null
+            foreach ($item in @("index.html", "CNAME", "images")) {
+                $srcPath = Join-Path $SiteDir $item
+                if (Test-Path $srcPath) {
+                    Copy-Item -Path $srcPath -Destination $stageDir -Recurse -Force
+                }
+            }
+
             $Target = "http://host.docker.internal:$Port"
-            Write-Host "[OK] 'Lights On' is live locally at http://localhost:$Port (Docker URL: $Target)" -ForegroundColor Green
+            $extraTargets += @("--target", $stageDir)
+            Write-Host "[OK] Verified HTTP 200 OK on http://localhost:$Port (Docker URL: $Target)" -ForegroundColor Green
+            Write-Host "[OK] Staged web source files in $stageDir for combined code + live testing" -ForegroundColor Green
         }
         else {
             $fallbackDir = Join-Path $PSScriptRoot "hibp_web_app"
@@ -92,13 +119,18 @@ try {
     }
 
     $argsList = @(
-        "--target", $Target,
+        "--target", $Target
+    ) + $extraTargets + @(
         "--scan-mode", $Mode,
         "--max-budget", "$MaxBudgetUsd",
-        "--max-turns", "$MaxTurns"
+        "--max-turns", "$MaxTurns",
+        "--scope-mode", "full"
     )
+    if ($NonInteractive) {
+        $argsList += "-n"
+    }
 
-    Write-Host "`nLaunching Strix (first run will download the ~2-3 GB sandbox image)..." -ForegroundColor Green
+    Write-Host "`nLaunching Strix (once it says 'Penetration test completed', press Ctrl+C to exit the TUI)..." -ForegroundColor Green
     Write-Host "Command: strix $($argsList -join ' ')`n" -ForegroundColor DarkGray
     & strix @argsList
 }
@@ -109,4 +141,4 @@ finally {
     }
 }
 
-Write-Host "`nDone! Run 'view_strix_results.bat' anytime to open your report dashboard in a browser." -ForegroundColor Green
+Write-Host "`nDone! Run '.\view_strix_results.bat' anytime to open your report dashboard in a browser." -ForegroundColor Green

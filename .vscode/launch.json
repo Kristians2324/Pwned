@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Ex 1: Run PwnedGuard Desktop App",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/hibp_desktop_app/app.py",
+      "console": "integratedTerminal"
+    }
+  ]
+}

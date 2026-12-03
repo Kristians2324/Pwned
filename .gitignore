@@ -1,0 +1,19 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Cloned external framework & local scan artifacts
+strix/
+strix_runs/
+agent_runs/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets / local config
+.env
+*.key
+cli-config.json

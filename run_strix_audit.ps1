@@ -73,17 +73,22 @@ if (-not $env:LLM_API_KEY -and -not (Test-Path $cfgPath)) {
 $serverProc = $null
 try {
     if ([string]::IsNullOrWhiteSpace($Target)) {
-        if (-not (Test-Path $SiteDir)) {
-            Write-Error "Website folder not found at: $SiteDir"
-        }
-        Write-Host "`nStarting local server for 'Lights On' ($SiteDir) on port $Port..." -ForegroundColor Cyan
-        $serverProc = Start-Process -FilePath "python" `
-            -ArgumentList @("-m", "http.server", "$Port", "--bind", "0.0.0.0", "--directory", $SiteDir) `
-            -PassThru -WindowStyle Hidden
+        if (Test-Path $SiteDir) {
+            Write-Host "`nStarting local server for 'Lights On' ($SiteDir) on port $Port..." -ForegroundColor Cyan
+            $serverProc = Start-Process -FilePath "python" `
+                -ArgumentList @("-m", "http.server", "$Port", "--bind", "0.0.0.0", "--directory", $SiteDir) `
+                -PassThru -WindowStyle Hidden
 
-        Start-Sleep -Seconds 2
-        $Target = "http://host.docker.internal:$Port"
-        Write-Host "[OK] 'Lights On' is live locally at http://localhost:$Port (Docker URL: $Target)" -ForegroundColor Green
+            Start-Sleep -Seconds 2
+            $Target = "http://host.docker.internal:$Port"
+            Write-Host "[OK] 'Lights On' is live locally at http://localhost:$Port (Docker URL: $Target)" -ForegroundColor Green
+        }
+        else {
+            $fallbackDir = Join-Path $PSScriptRoot "hibp_web_app"
+            Write-Host "`n[Note] 'Drone Sim website' not found at '$SiteDir'." -ForegroundColor Yellow
+            Write-Host "Falling back to bundled local web app folder: $fallbackDir" -ForegroundColor Cyan
+            $Target = $fallbackDir
+        }
     }
 
     $argsList = @(

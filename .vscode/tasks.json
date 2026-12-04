@@ -2,27 +2,15 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Ex 1: Launch PwnedGuard Desktop App",
+      "label": "Launch PwnedGuard Desktop App",
       "type": "shell",
       "command": ".\\.venv\\Scripts\\python.exe .\\hibp_desktop_app\\app.py",
       "problemMatcher": []
     },
     {
-      "label": "Ex 1: Run Unit & API Tests",
+      "label": "Run Unit & API Tests",
       "type": "shell",
       "command": ".\\.venv\\Scripts\\python.exe -m pytest .\\hibp_desktop_app\\test_hibp.py -v",
-      "problemMatcher": []
-    },
-    {
-      "label": "Ex 2: Run Strix Scan on Lights On",
-      "type": "shell",
-      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\run_strix_audit.ps1",
-      "problemMatcher": []
-    },
-    {
-      "label": "Ex 2: Open Strix Report Viewer",
-      "type": "shell",
-      "command": "$env:PATH = \"$env:USERPROFILE\\.local\\bin;$env:PATH\"; strix view",
       "problemMatcher": []
     }
   ]
